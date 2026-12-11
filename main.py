@@ -176,9 +176,9 @@ def action_graphiques(args):
     courbe = charger_courbe()
     date_valo = en_date(courbe.date)
     dans = lambda annees: date(date_valo.year + annees, date_valo.month, date_valo.day)
-    dix_ans = Obligation(4.0, dans(10), nom="Obligation 4 % 10 ans")
-    zero_coupon = Obligation(0.0, dans(10), nom="Zéro-coupon 10 ans")
-    deux_ans = Obligation(4.0, dans(2), nom="Obligation 4 % 2 ans")
+    dix_ans = Obligation(4.0, dans(10), nom="4% 10-year bond")
+    zero_coupon = Obligation(0.0, dans(10), nom="10-year zero-coupon")
+    deux_ans = Obligation(4.0, dans(2), nom="4% 2-year bond")
 
     swap = Swap(NOMINAL_SWAP, charger_courbe(DATE_SWAP).taux_par(5), en_date(DATE_SWAP), 5)
 

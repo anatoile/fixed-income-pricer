@@ -1,118 +1,123 @@
-# Fixed Income Pricer — Bonds, ECB Yield Curve & Interest Rate Swaps
+# Fixed Income Pricer
 
-Un pricer de produits de taux en Python, en deux parties :
+A Python pricer for basic rates products, built on top of my Fixed Income course. It has two parts:
 
-1. **Obligations à taux fixe** : prix, yield, duration, sensibilité, convexité, PVBP, yield to call et yield to worst.
-2. **Courbe des taux et swap** : la courbe zéro-coupon de la BCE (États notés AAA de la zone euro) est récupérée par API. Elle sert à calculer les taux forward et les taux de swap, puis à valoriser un vrai swap de taux d'intérêt par deux méthodes.
+1. **Fixed-rate bonds**: price, yield, duration, convexity, PVBP, yield to call and yield to worst.
+2. **Yield curve and swaps**: I pull the ECB's euro area AAA government yield curve from its API, derive forward and swap rates from it, and value a real interest rate swap two different ways.
 
-Données de marché : courbe de la BCE au 4 décembre 2026.
+All market data is the ECB curve as of 4 December 2026.
 
-![Relation prix-yield](graphiques/prix_yield.png)
+![Price-yield relationship](graphiques/prix_yield.png)
 
-## Partie 1 — Pricer obligataire
+## Part 1: bond pricer
 
-Exemple tiré du cours : une obligation corporate de coupon 4 %, à échéance le 1er octobre 2030, cotée 99,90 / 100,25 (prix fictifs).
-
-| | Résultat |
-|---|---|
-| Prix payé (pied de coupon + coupon couru) | 99,90 + 0,70 = 100,60 |
-| Yield to maturity (prix bid / prix ask) | 4,025 % / 3,925 % |
-| Duration de Macaulay | 3,60 ans |
-| Sensibilité | 3,46 |
-| Convexité | 15,7 |
-| PVBP | 0,035 pour 100 de nominal |
-| Z-spread par rapport à la courbe AAA | 94 pb |
-
-Ce que ça montre :
-
-- **Le yield n'a pas de formule fermée.** Le programme le trouve par dichotomie : il essaie un taux, regarde si le prix obtenu est trop haut ou trop bas, puis coupe l'intervalle en deux.
-- **Prix coté et prix payé ne sont pas les mêmes.** Le marché cote le prix « pied de coupon ». L'acheteur, lui, paie en plus le coupon couru depuis le dernier détachement, qui revient au vendeur.
-- **La sensibilité n'est qu'une approximation.** Pour une hausse de 1 % des taux, une obligation 4 % à 10 ans achetée au pair tombe à 92,28. La sensibilité seule prévoit 91,89. En ajoutant la convexité, on obtient 92,29. Plus le choc est grand, plus la convexité compte (voir le graphique ci-dessus).
-- **L'obligation callable se juge sur son yield to worst.** Une obligation high yield 6 % 2031, remboursable au pair en 2028 et cotée 101, rapporte 5,73 % si elle va jusqu'à l'échéance, mais seulement 5,26 % si l'émetteur exerce son call. Il a intérêt à le faire si les taux baissent, puisqu'il pourra se refinancer moins cher. L'investisseur doit donc retenir le scénario le moins favorable.
-
-![Sensibilité selon la maturité](graphiques/sensibilite_maturites.png)
-
-Face à un même choc de taux, une obligation à 2 ans bouge à peine. Un zéro-coupon à 10 ans bouge le plus : il n'a aucun coupon intermédiaire, donc sa duration est égale à sa maturité.
-
-## Partie 2 — Courbe des taux BCE et swap de taux
-
-### La courbe
-
-Chaque jour, la BCE publie les six paramètres du modèle de Svensson, qui décrit toute la courbe des taux des États AAA. À partir de ces paramètres, le programme calcule :
-
-- **les taux zéro-coupon** : le taux d'un placement sans flux intermédiaire, pour chaque maturité ;
-- **les taux forward** : le taux implicite entre deux dates futures, obtenu par absence d'arbitrage. Placer 2 ans doit rapporter autant que placer 1 an, puis replacer 1 an au taux forward ;
-- **les taux au pair** : le coupon qui fait coter 100 une obligation. C'est aussi le taux fixe d'un swap qui vaut zéro à la signature.
-
-| Maturité | Zéro-coupon | Taux au pair | Forward 1 an |
-|---|---|---|---|
-| 1 an | 3,00 % | 3,00 % | 3,00 % |
-| 2 ans | 3,06 % | 3,06 % | 3,12 % |
-| 5 ans | 3,07 % | 3,07 % | 3,16 % |
-| 10 ans | 3,32 % | 3,29 % | 3,79 % |
-| 30 ans | 3,64 % | 3,59 % | 3,41 % |
-
-![Courbe des taux](graphiques/courbe_des_taux.png)
-
-**Vérification.** Les taux calculés à partir des paramètres reproduisent exactement les taux publiés par la BCE (3 mois : 2,7132 % ; 10 ans : 3,2650 %, en composition continue). La BCE publie aussi ses taux au pair en composition continue. Une fois convertis, ils correspondent aux miens : ln(1 + 3,0705 %) = 3,024 %, pour 3,024 % publié à 5 ans.
-
-### Le swap
-
-Il s'agit d'un swap payeur à 5 ans conclu le 2 juin 2025 : on paie un taux fixe et on reçoit l'Euribor 12 mois, sur un nominal de 10 M€. Il est revalorisé au 4 décembre 2026 avec la courbe du jour.
+I used the example from the course: a corporate bond with a 4% coupon maturing on 1 October 2030, quoted 99.90 bid / 100.25 ask (the prices are made up).
 
 | | |
 |---|---|
-| Taux fixe payé (taux de swap du 2 juin 2025 sur la courbe) | 2,101 % |
-| Euribor 12 mois fixé le 2 juin 2026 (fixation réelle, prochain flux déjà connu) | 2,786 % |
-| Taux de swap 4 ans aujourd'hui | 3,050 % |
-| Valeur par la méthode obligataire | +340 254 € |
-| Valeur par la méthode actuarielle | +340 254 € |
-| DV01 (+1 pb sur toute la courbe) | +2 802 € |
+| Dirty price (clean price + accrued interest) | 99.90 + 0.70 = 100.60 |
+| Yield to maturity (bid / ask) | 4.025% / 3.925% |
+| Macaulay duration | 3.60 years |
+| Modified duration | 3.46 |
+| Convexity | 15.7 |
+| PVBP | 0.035 per 100 nominal |
+| Z-spread over the AAA curve | 94 bp |
 
-Ce que ça montre :
+There is no closed-form formula for the yield, so the program finds it by bisection: it tries a rate, checks whether the resulting price is too high or too low, and halves the interval until it converges.
 
-- **Les deux méthodes du cours donnent exactement le même résultat.** Dans la méthode obligataire, le swap est vu comme une obligation à taux variable moins une obligation à taux fixe. L'obligation à taux variable revient au pair à chaque refixation, donc elle se valorise facilement. Dans la méthode actuarielle, on estime les Euribor futurs par les taux forward, puis on actualise chaque flux.
-- **Le swap est gagnant pour le payeur du fixe.** Les taux ont monté depuis la signature : il paie 2,10 % alors qu'un swap équivalent se traite aujourd'hui à 3,05 %. Pour sortir du swap, le receveur du fixe devrait lui verser une soulte d'environ 340 k€.
-- **Le DV01 mesure le risque de la position.** Chaque point de base de hausse des taux rapporte environ 2 800 € au payeur. C'est la mesure de risque d'un swap, l'équivalent de la PVBP pour une obligation.
+The quoted price is the clean price. The buyer also pays the coupon accrued since the last payment date, which goes to the seller.
 
-![Valeur du swap selon un choc de taux](graphiques/swap_choc_de_taux.png)
+Modified duration is only a first-order approximation. If rates rise by 1%, a 4% 10-year bond bought at par drops to 92.28. Duration alone predicts 91.89, and adding convexity gives 92.29. The bigger the shock, the more convexity matters, which is what the chart above shows.
 
-## Limites du modèle
+For a callable bond, what counts is the yield to worst. I took a 6% high-yield bond maturing in 2031, callable at par in 2028 and quoted at 101. It yields 5.73% if held to maturity but only 5.26% if the issuer calls it. The issuer will call it if rates fall, since it can then refinance more cheaply, so an investor should assume the worse case.
 
-- **Une seule courbe pour tout.** La courbe sert à la fois à estimer les Euribor futurs et à actualiser les flux. En salle de marché, depuis 2008, on utilise deux courbes : l'Euribor est projeté sur sa propre courbe, et les flux sont actualisés sur la courbe €STR (OIS). Seul le flux variable déjà connu utilise la vraie fixation de l'Euribor. Or la courbe des États AAA sous-estime l'Euribor, qui contient une prime de risque bancaire : le 2 juin 2026, son taux 1 an était de 2,49 %, contre 2,786 % pour l'Euribor 12 mois. C'est aussi pourquoi le taux fixe du swap (2,10 %) est inférieur aux vrais taux de swap 5 ans de juin 2025 (environ 2,2 %).
-- **Des conventions simplifiées.** Coupons et paiements sont annuels, les intérêts sont calculés sur des années pleines, et il n'y a ni décalage de jours ouvrés ni délai de règlement.
-- **Des prix d'exemple fictifs.** Les prix des obligations sont choisis pour illustrer le cours. Le z-spread mesure l'écart avec un État AAA, pas uniquement le risque de crédit (il contient aussi la liquidité).
+![Price sensitivity by maturity](graphiques/sensibilite_maturites.png)
 
-## Installation et utilisation
+For the same rate shock, the 2-year bond barely moves. The 10-year zero-coupon moves the most: with no coupons along the way, its duration equals its maturity.
+
+## Part 2: ECB yield curve and interest rate swap
+
+### The curve
+
+Every day the ECB publishes the six parameters of a Svensson model fitted to the prices of all AAA-rated euro area government bonds. From these parameters you can rebuild the whole curve, and the program computes three sets of rates from it:
+
+- **Zero-coupon rates**: the return on an investment with a single cash flow at maturity.
+- **Forward rates**: the rate implied today for a period that starts in the future. They come from no-arbitrage: investing for 2 years must pay the same as investing for 1 year and then rolling over for another year at the forward rate.
+- **Par rates**: the coupon a bond needs to price at exactly 100. This is also the fixed rate of a swap worth zero at inception.
+
+| Maturity | Zero-coupon | Par rate | 1y forward |
+|---|---|---|---|
+| 1 year | 3.00% | 3.00% | 3.00% |
+| 2 years | 3.06% | 3.06% | 3.12% |
+| 5 years | 3.07% | 3.07% | 3.16% |
+| 10 years | 3.32% | 3.29% | 3.79% |
+| 30 years | 3.64% | 3.59% | 3.41% |
+
+![Yield curve](graphiques/courbe_des_taux.png)
+
+To check the model, I compared my rates with the ones the ECB publishes. They match to the fourth decimal (3-month: 2.7132%, 10-year: 3.2650%, both continuously compounded). The ECB also publishes its par yields in continuous compounding: converting mine gives ln(1 + 3.0705%) = 3.024%, the same as the published 5-year figure.
+
+### The swap
+
+The example is a 5-year payer swap on 10 million euros, entered on 2 June 2025: you pay a fixed rate and receive 12-month Euribor. I revalued it on 4 December 2026 with that day's curve.
+
+| | |
+|---|---|
+| Fixed rate paid (curve swap rate on 2 June 2025) | 2.101% |
+| 12-month Euribor fixed on 2 June 2026 (actual fixing, next payment already known) | 2.786% |
+| 4-year swap rate today | 3.050% |
+| Value, bond method | +€340,254 |
+| Value, forward-rate method | +€340,254 |
+| DV01 (+1 bp across the whole curve) | +€2,802 |
+
+The two methods from the course give exactly the same result. In the bond method, the swap is a floating-rate bond minus a fixed-rate bond, and the floating leg is easy to value because it resets to par at each fixing. In the forward-rate method, future Euribor fixings are estimated with forward rates and each cash flow is discounted.
+
+The swap is in the money for the fixed-rate payer, because rates have gone up since it was signed. He still pays 2.10% while the same swap trades at 3.05% today. To get out of it, the counterparty receiving the fixed rate would have to pay him about €340k.
+
+The DV01 measures the position's interest rate risk: each basis point of rise in rates is worth about €2,800 to the payer. It plays the same role for a swap as the PVBP does for a bond.
+
+![Swap value under curve shifts](graphiques/swap_choc_de_taux.png)
+
+## Limitations
+
+The model uses a single curve for everything: both to estimate future Euribor fixings and to discount cash flows. Since 2008, trading desks use two curves instead. Euribor is projected off its own curve, and cash flows are discounted on the €STR (OIS) curve, because the cash posted as collateral between banks earns €STR.
+
+On top of that, the curve I use is the AAA government curve, not a Euribor curve. Euribor includes a bank credit premium, so the AAA curve underestimates it. On 2 June 2026, the 1-year AAA rate was 2.49% while 12-month Euribor fixed at 2.786%. That is why I used the actual Euribor fixing for the payment that is already known. It also explains why the swap's fixed rate (2.10%) is below the actual 5-year swap rates of June 2025 (around 2.2%).
+
+The conventions are simplified: annual coupons and payments, full-year accrual periods, and no business-day adjustments or settlement lag.
+
+The bond prices in the examples are made up to illustrate the course. The z-spread measures the gap over an AAA sovereign, so it captures liquidity as well as credit risk.
+
+## How to run it
 
 ```bash
 git clone https://github.com/anatoile/fixed-income-pricer.git
 cd fixed-income-pricer
 pip install -r requirements.txt
 
-python main.py tout                 # toutes les analyses + les graphiques
-python main.py obligation           # les exemples d'obligations
+python main.py tout                 # every analysis + the charts
+python main.py obligation           # the bond examples
 python main.py obligation --coupon 3 --echeance 2034-11-25 --prix 98.5
 python main.py obligation --coupon 6 --echeance 2031-06-01 --prix 101 --date-call 2028-06-01
-python main.py courbe               # courbe du jour (API de la BCE)
-python main.py swap                 # valorisation du swap
+python main.py courbe               # today's curve (ECB API)
+python main.py swap                 # swap valuation
 ```
 
-La courbe est récupérée sur l'API de la BCE (`data-api.ecb.europa.eu`) et mise en cache dans `donnees/cache/`. Sans connexion, le programme repart de la dernière courbe enregistrée.
+The curve is downloaded from the ECB API (`data-api.ecb.europa.eu`) and cached in `donnees/cache/`. Without a connection, the program falls back on the last saved curve.
 
-## Organisation du code
+The code, comments and terminal output are in French, as I wrote it for a French course.
+
+## Project structure
 
 ```
-main.py                     outil en ligne de commande
+main.py                     command-line tool
 fixed_income/
-    obligation.py           classe Obligation : prix, yield, duration, sensibilité, convexité, call
-    courbe.py               API de la BCE, modèle de Svensson, taux zéro / forward / au pair, z-spread
-    swap.py                 classe Swap : méthodes obligataire et actuarielle, DV01
-    graphiques.py           graphiques matplotlib
-donnees/cache/              paramètres de la courbe BCE (un fichier par date)
-graphiques/                 images générées
+    obligation.py           Obligation class: price, yield, duration, convexity, call
+    courbe.py               ECB API, Svensson model, zero / forward / par rates, z-spread
+    swap.py                 Swap class: bond and forward-rate methods, DV01
+    graphiques.py           matplotlib charts
+donnees/cache/              ECB curve parameters (one file per date)
+graphiques/                 generated charts
 ```
 
-Technologies : Python, NumPy, matplotlib, urllib, argparse, logging.
-
-Projet réalisé à partir du cours de Fixed Income du Magistère Banque Finance Assurance (Université Paris-Dauphine).
+Built with Python, NumPy, matplotlib, urllib, argparse and logging, from the Fixed Income course of the Magistère Banque Finance Assurance at Université Paris-Dauphine.

@@ -51,15 +51,15 @@ def prix_yield_et_approximations(obligation, y0, date_valo):
     x = (y0 + chocs) * 100
 
     fig, ax = plt.subplots(figsize=(10, 5))
-    ax.plot(x, vrai, color=BLEU, linewidth=2.5, label="Prix réel")
-    ax.plot(x, duration, color=ORANGE, linewidth=2, linestyle="--", label="Approximation par la sensibilité")
-    ax.plot(x, convexite, color=VERT, linewidth=2, linestyle=":", label="Sensibilité + convexité")
+    ax.plot(x, vrai, color=BLEU, linewidth=2.5, label="Actual price")
+    ax.plot(x, duration, color=ORANGE, linewidth=2, linestyle="--", label="Modified duration approximation")
+    ax.plot(x, convexite, color=VERT, linewidth=2, linestyle=":", label="Duration + convexity")
     ax.scatter([y0 * 100], [p0], color="#222222", s=40, zorder=5)
-    ax.annotate(f"  Aujourd'hui : yield {y0 * 100:.2f} %, prix {p0:.2f}", xy=(y0 * 100, p0),
+    ax.annotate(f"  Today: yield {y0 * 100:.2f}%, price {p0:.2f}", xy=(y0 * 100, p0),
                 xytext=(10, 12), textcoords="offset points", fontsize=9)
-    ax.set_title(f"{obligation.nom} : relation prix-yield")
+    ax.set_title(f"{obligation.nom}: price-yield relationship")
     ax.set_xlabel("Yield (%)", color=GRIS)
-    ax.set_ylabel("Prix payé (pour 100 de nominal)", color=GRIS)
+    ax.set_ylabel("Dirty price (per 100 nominal)", color=GRIS)
     ax.legend(frameon=False)
     fig.tight_layout()
     return _enregistrer(fig, "prix_yield.png")
@@ -73,14 +73,14 @@ def sensibilite_selon_maturite(obligations, date_valo, y0=0.03):
         p0 = obligation.prix_plein(y0, date_valo)
         variation = [(obligation.prix_plein(y0 + dy, date_valo) / p0 - 1) * 100 for dy in chocs]
         d = obligation.duration(y0, date_valo)
-        ax.plot(chocs * 100, variation, color=couleur, linewidth=2, label=f"{obligation.nom} (duration {d:.1f} ans)")
+        ax.plot(chocs * 100, variation, color=couleur, linewidth=2, label=f"{obligation.nom} (duration {d:.1f} years)")
         ax.annotate(obligation.nom, xy=(chocs[-1] * 100, variation[-1]), xytext=(6, 0),
                     textcoords="offset points", va="center", fontsize=9)
     ax.axhline(0, color="#999999", linewidth=1)
     ax.axvline(0, color="#999999", linewidth=1)
-    ax.set_title("Même choc de taux, impact très différent selon la duration")
-    ax.set_xlabel("Variation des taux (points de %)", color=GRIS)
-    ax.set_ylabel("Variation du prix (%)", color=GRIS)
+    ax.set_title("Same rate shock, very different impact depending on duration")
+    ax.set_xlabel("Change in yield (percentage points)", color=GRIS)
+    ax.set_ylabel("Change in price (%)", color=GRIS)
     ax.legend(frameon=False, loc="upper right")
     ax.margins(x=0.12)
     fig.tight_layout()
@@ -96,14 +96,14 @@ def courbe_des_taux(courbe):
     forward = [courbe.taux_forward(n - 1, n) * 100 if n > 1 else courbe.taux_zero(1) * 100 for n in annees]
 
     fig, ax = plt.subplots(figsize=(10, 5))
-    ax.plot(t, zero, color=BLEU, linewidth=2.5, label="Taux zéro-coupon")
-    ax.plot(annees, par, color=ORANGE, linewidth=2, marker="o", markersize=4, label="Taux au pair (= taux de swap)")
-    ax.plot(annees, forward, color=VERT, linewidth=2, linestyle="--", label="Taux forward 1 an dans n − 1 ans")
-    for serie, x, nom in [(zero, t[-1], "zéro-coupon"), (par, annees[-1], "au pair"), (forward, annees[-1], "forward 1 an")]:
+    ax.plot(t, zero, color=BLEU, linewidth=2.5, label="Zero-coupon rate")
+    ax.plot(annees, par, color=ORANGE, linewidth=2, marker="o", markersize=4, label="Par rate (= swap rate)")
+    ax.plot(annees, forward, color=VERT, linewidth=2, linestyle="--", label="1-year forward rate starting in n − 1 years")
+    for serie, x, nom in [(zero, t[-1], "zero-coupon"), (par, annees[-1], "par"), (forward, annees[-1], "1y forward")]:
         _etiquette_fin(ax, x, serie[-1], nom)
-    ax.set_title(f"Courbe des taux des États AAA de la zone euro (BCE, {courbe.date})")
-    ax.set_xlabel("Maturité (années)", color=GRIS)
-    ax.set_ylabel("Taux (%)", color=GRIS)
+    ax.set_title(f"Euro area AAA government yield curve (ECB, {courbe.date})")
+    ax.set_xlabel("Maturity (years)", color=GRIS)
+    ax.set_ylabel("Rate (%)", color=GRIS)
     ax.legend(frameon=False, loc="lower right")
     ax.margins(x=0.1)
     fig.tight_layout()
@@ -120,11 +120,11 @@ def valeur_swap_selon_choc(swap, date_valo, courbe, euribor_fixe):
     ax.plot(chocs, valeurs, color=BLEU, linewidth=2.5)
     ax.axhline(0, color="#999999", linewidth=1)
     ax.scatter([0], [v0], color="#222222", s=40, zorder=5)
-    ax.annotate(f"  Aujourd'hui : {v0:+,.0f} k€".replace(",", " "), xy=(0, v0), xytext=(8, -14),
+    ax.annotate(f"  Today: {v0:+,.0f}k EUR", xy=(0, v0), xytext=(8, -14),
                 textcoords="offset points", fontsize=9)
-    sens = "payeur du fixe" if swap.payeur_fixe else "receveur du fixe"
-    ax.set_title(f"Swap {swap.maturite} ans {sens} : valeur selon un déplacement de la courbe")
-    ax.set_xlabel("Déplacement parallèle de la courbe (points de base)", color=GRIS)
-    ax.set_ylabel("Valeur du swap (milliers d'euros)", color=GRIS)
+    sens = "payer" if swap.payeur_fixe else "receiver"
+    ax.set_title(f"{swap.maturite}-year {sens} swap: value under parallel curve shifts")
+    ax.set_xlabel("Parallel shift of the curve (basis points)", color=GRIS)
+    ax.set_ylabel("Swap value (thousand EUR)", color=GRIS)
     fig.tight_layout()
     return _enregistrer(fig, "swap_choc_de_taux.png")
